@@ -129,7 +129,7 @@ def storePly(path, xyz, rgb):
     ply_data = PlyData([vertex_element])
     ply_data.write(path)
 
-def readColmapSceneInfo(path, images, eval, llffhold=8):
+def readColmapSceneInfo(path, images, eval, llffhold=8, n_views=0):
     try:
         cameras_extrinsic_file = os.path.join(path, "sparse/0", "images.bin")
         cameras_intrinsic_file = os.path.join(path, "sparse/0", "cameras.bin")
@@ -152,9 +152,25 @@ def readColmapSceneInfo(path, images, eval, llffhold=8):
         train_cam_infos = cam_infos
         test_cam_infos = []
 
+    if n_views > 0:
+        # repro: FSGS / DropGaussian sparse split (np.linspace over the non-test images, Python-3 rounding), initial
+        # points from those n views only (<n>_views/dense/fused.ply), checked against <n>_views/split.json
+        assert eval, "--n_views needs --eval"
+        idx_sub = [round(i) for i in np.linspace(0, len(train_cam_infos) - 1, n_views)]
+        train_cam_infos = [c for idx, c in enumerate(train_cam_infos) if idx in idx_sub]
+        assert len(train_cam_infos) == n_views
+        split_file = os.path.join(path, f"{n_views}_views", "split.json")
+        if os.path.exists(split_file):
+            import json as _json
+            with open(split_file) as f:
+                want = sorted(os.path.splitext(n)[0] for n in _json.load(f)["train"])
+            assert sorted(os.path.splitext(c.image_name)[0] for c in train_cam_infos) == want, "train views differ from split.json"
+
     nerf_normalization = getNerfppNorm(train_cam_infos)
 
     ply_path = os.path.join(path, "sparse/0/points3D.ply")
+    if n_views > 0:
+        ply_path = os.path.join(path, f"{n_views}_views", "dense", "fused.ply")
     bin_path = os.path.join(path, "sparse/0/points3D.bin")
     txt_path = os.path.join(path, "sparse/0/points3D.txt")
     if not os.path.exists(ply_path):

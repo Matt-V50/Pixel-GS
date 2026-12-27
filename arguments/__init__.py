@@ -54,6 +54,7 @@ class ModelParams(ParamGroup):
         self._white_background = False
         self.data_device = "cuda"
         self.eval = False
+        self.n_views = 0  # repro: > 0 = FSGS / DropGaussian sparse split (scene/dataset_readers.py)
         super().__init__(parser, "Loading Parameters", sentinel)
 
     def extract(self, args):
